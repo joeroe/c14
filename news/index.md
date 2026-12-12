@@ -1,10 +1,10 @@
 # Changelog
 
+## c14 (development version)
+
 ## c14 0.2.0
 
 CRAN release: 2026-12-12
-
-## c14 v0.1.0.9000 (development version)
 
 - `as_cal()` renamed to
   [`as_cal_dist()`](https://c14.joeroe.io/reference/as_cal_dist.md)
