@@ -83,6 +83,24 @@
 radiocarbon dating into tidy data analysis workflows in R. It provides
 classes and functions for radiocarbon data that fit nicely in tables and
 work well with pipes and <a href="https://dplyr.tidyverse.org/" class="external-link">dplyr</a> verbs.</p>
+<p>There are many existing packages that deal with radiocarbon data in
+R:</p>
+<ul>
+<li>
+<strong>Data retrieval and cleaning</strong>: <a href="https://docs.ropensci.org/c14bazAAR/" class="external-link">c14bazAAR</a>
+</li>
+<li>
+<strong>Calibration and modelling</strong>: <a href="https://github.com/ahb108/rcarbon" class="external-link">rcarbon</a>, <a href="https://github.com/ISAAKiel/oxcAAR" class="external-link">oxcAAR</a>, <a href="https://cran.r-project.org/web/packages/RChronoModel/index.html" class="external-link">RChronoModel</a>,
+<a href="https://andrewcparnell.github.io/Bchron/" class="external-link">BChron</a>, <a href="http://chrono.qub.ac.uk/blaauw/bacon.html" class="external-link">bacon</a>
+</li>
+<li>
+<strong>Analysis:</strong> rcarbon (summed probability
+distributions, spatial analysis), <a href="https://www.math.sciences.univ-nantes.fr/~philippe/ArchaeoPhases.html" class="external-link">ArchaeoPhases</a>
+(post-processing of Bayesian models)</li>
+</ul>
+<p>The idea is not to duplicate these packages, but to provide tools
+that make it easier to use them together and with other packages in the
+extended <a href="https://www.tidyverse.org/" class="external-link">tidyverse</a>.</p>
 <p>This vignette introduces functions for the most common tasks when
 working with radiocarbon data, including those for calibrating,
 summarising, aggregating and plotting radiocarbon dates.</p>
@@ -92,11 +110,68 @@ summarising, aggregating and plotting radiocarbon dates.</p>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://tidyr.tidyverse.org" class="external-link">"tidyr"</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://ggplot2.tidyverse.org" class="external-link">"ggplot2"</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
+<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+</h2>
+<ul>
+<li>Keep uncalibrated dates in a tidy, tabular format (e.g. a
+<code>tibble</code> or <code>data.frame</code>) together with contextual
+data associated with the sample.</li>
+<li>Use <code>c14_*</code> functions to transform radiocarbon
+measurements; <code><a href="../reference/c14_calibrate.html">c14_calibrate()</a></code> transforms them to a calendar
+timescale.</li>
+<li>Use <code>cal_*</code> functions to summarise and aggregate
+calibrated radiocarbon dates.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="tidy-radiocarbon-data">Tidy radiocarbon data<a class="anchor" aria-label="anchor" href="#tidy-radiocarbon-data"></a>
+</h2>
+<p>“Tidy data” <span class="citation">(Wickham 2014)</span> is a set of
+principles for organising datasets in a way that makes it easy to
+perform data analysis without tedious “data munging” between each step.
+In brief, tidy datasets are “rectangular” tables where:</p>
+<ol style="list-style-type: decimal">
+<li>Every column is variable</li>
+<li>Every row is an observation</li>
+<li>Every cell is a single value</li>
+</ol>
+<p>Conventionally-reported uncalibrated radiocarbon dates <span class="citation">(Millard 2014)</span> are readily adapted into this
+format. Each row should represent a single sample, with the most
+important variables being the laboratory code, conventional radiocarbon
+age (CRA), and standard error. Further information about each sample,
+from the laboratory or about its context, should be stored in additional
+commons. The <code>shub1_c14</code> dataset <span class="citation">(Richter et al. 2017)</span>, including with this
+package, is an example of tidy radiocarbon data in a
+<code>tibble</code>:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"shub1_c14"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">shub1_c14</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 8</span></span></span>
+<span><span class="co">#&gt;   lab_id      context phase   sample          material c14_age c14_error outlier</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> RTD-7951         23 Phase 7 Context 126, S… Bolbosc…   <span style="text-decoration: underline;">12</span>166        55 FALSE  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Beta-112146      24 Phase 7 SHUB1/105       gazelle…   <span style="text-decoration: underline;">12</span>310        60 FALSE  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> RTD-7317         26 Phase 7 Context 83, Sa… Bolbosc…   <span style="text-decoration: underline;">12</span>289        46 FALSE  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> RTD-7318         27 Phase 7 Context 86, Sa… Zilla s…   <span style="text-decoration: underline;">12</span>332        46 FALSE  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> RTD-7948         24 Phase 7 Context 120, S… Bolbosc…   <span style="text-decoration: underline;">12</span>478        38 FALSE  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> RTD-7947         22 Phase 6 Context 166, K… Bolbosc…   <span style="text-decoration: underline;">12</span>322        38 FALSE</span></span></code></pre></div>
+<p>Radiocarbon data from other sources might require some cleaning to
+get it into this format. <a href="https://tidyr.tidyverse.org/" class="external-link">tidyr</a> is a useful package for
+this (see <a href="https://github.com/joeroe/c14/blob/master/data-raw/shub1_c14.R" class="external-link">shub1_c14.R</a>
+for an example of how tidyr was used to clean the Shubayqa 1 dataset).
+Or if you are working with dates aggregated from multiple sources, <a href="https://docs.ropensci.org/c14bazAAR/" class="external-link">c14bazAAR</a> package
+provides useful functions for automatically querying and combining
+multiple published databases.</p>
+<p>For this vignette, we will stick with the shub1 dataset.</p>
+</div>
+<div class="section level2">
 <h2 id="calibrating-radiocarbon-dates">Calibrating radiocarbon dates<a class="anchor" aria-label="anchor" href="#calibrating-radiocarbon-dates"></a>
 </h2>
-<p><code><a href="../reference/c14_calibrate.html">c14_calibrate()</a></code> calibrates conventional radiocarbon ages
-and their errors to a calendar timescale:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>The first step in any analysis of radiocarbon data is likely to be
+calibration. <code><a href="../reference/c14_calibrate.html">c14_calibrate()</a></code> calibrates conventional
+radiocarbon ages and their errors to a calendar timescale using a
+<em>calibration curve</em>:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="fl">5000</span>, <span class="fl">30</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;c14_cal[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] 5604–5891 cal BP</span></span></code></pre></div>
@@ -112,7 +187,7 @@ package return yrs and work with them internally to ensure that
 calendric calculations are consistent.</p>
 <p>Calibration is vectorised, so you can calibrate many dates at
 once:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ages</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5000</span>, <span class="fl">6000</span>, <span class="fl">7000</span><span class="op">)</span></span>
 <span><span class="va">errors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">40</span>, <span class="fl">50</span><span class="op">)</span></span>
 <span></span>
@@ -120,31 +195,38 @@ once:</p>
 <span><span class="co">#&gt; &lt;c14_cal[3]&gt;</span></span>
 <span><span class="co">#&gt; [1] 5604–5891 cal BP 6740–6946 cal BP 7705–7934 cal BP</span></span></code></pre></div>
 <p>This unlocks the real utility of the c14 package, which is embedding
-calibration in a tidy workflow. For example, the <code>shub1_c14</code>
-dataset (provided with the package) contains 27 radiocarbon dates from
-the Epipalaeolithic site of Shubayqa 1 in eastern Jordan. We can
-calibrate these dates within the data frame using dplyr’s
-<code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code> verb:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+calibration in a tidy workflow. In <code>dplyr</code>’s grammar,
+calibration is a <em>mutation</em> of the original (uncalibrated) data;
+it creates a new variable (the calibrated probability distribution) for
+each observation based on a transformation based on some of the original
+variables (<code>cra</code>, <code>error</code>) and a number of other,
+fixed parameters (e.g. the calibration curve). Performing calibration
+with <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">dplyr::mutate()</a></code> is useful because it allows us to keep
+the result of this transformation together with the input data and
+associated contextual information like the laboratory identifier:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_c14</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>cal <span class="op">=</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">c14_age</span>, <span class="va">c14_error</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 27 × 9</span></span></span>
-<span><span class="co">#&gt;    lab_id      context phase   sample         material c14_age c14_error outlier</span></span>
-<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> RTD-7951         23 Phase 7 Context 126, … Bolbosc…   <span style="text-decoration: underline;">12</span>166        55 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> Beta-112146      24 Phase 7 SHUB1/105      gazelle…   <span style="text-decoration: underline;">12</span>310        60 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> RTD-7317         26 Phase 7 Context 83, S… Bolbosc…   <span style="text-decoration: underline;">12</span>289        46 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> RTD-7318         27 Phase 7 Context 86, S… Zilla s…   <span style="text-decoration: underline;">12</span>332        46 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> RTD-7948         24 Phase 7 Context 120, … Bolbosc…   <span style="text-decoration: underline;">12</span>478        38 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> RTD-7947         22 Phase 6 Context 166, … Bolbosc…   <span style="text-decoration: underline;">12</span>322        38 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> RTD-7313         22 Phase 6 Context 67, K… Bolbosc…   <span style="text-decoration: underline;">12</span>346        46 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> RTD-7311         22 Phase 6 Context 67, K… Vitex s…   <span style="text-decoration: underline;">12</span>367        65 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> RTD-7312         22 Phase 6 Context 67, K… Zilla s…   <span style="text-decoration: underline;">12</span>405        50 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> RTD-7314         22 Phase 6 Context 67, K… Bolbosc…   <span style="text-decoration: underline;">12</span>273        48 FALSE  </span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 17 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 1 more variable: cal &lt;cal&gt;</span></span></span></code></pre></div>
-<p>The <code>cal</code> column preserves the original data alongside the
-calibrated dates, so you can continue working with the full dataset.</p>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>calibrated <span class="op">=</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">c14_age</span>, <span class="va">c14_error</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">lab_id</span>, <span class="va">c14_age</span>, <span class="va">c14_error</span>, <span class="va">calibrated</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 27 × 4</span></span></span>
+<span><span class="co">#&gt;    lab_id      c14_age c14_error         calibrated</span></span>
+<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;cal&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> RTD-7951      <span style="text-decoration: underline;">12</span>166        55 13813–14303 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> Beta-112146   <span style="text-decoration: underline;">12</span>310        60 14074–14821 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> RTD-7317      <span style="text-decoration: underline;">12</span>289        46 14072–14803 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> RTD-7318      <span style="text-decoration: underline;">12</span>332        46 14102–14820 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> RTD-7948      <span style="text-decoration: underline;">12</span>478        38 14348–14980 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> RTD-7947      <span style="text-decoration: underline;">12</span>322        38 14103–14811 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> RTD-7313      <span style="text-decoration: underline;">12</span>346        46 14116–14828 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> RTD-7311      <span style="text-decoration: underline;">12</span>367        65 14128–14850 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> RTD-7312      <span style="text-decoration: underline;">12</span>405        50 14216–14878 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> RTD-7314      <span style="text-decoration: underline;">12</span>273        48 14058–14804 cal BP</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 17 more rows</span></span></span></code></pre></div>
+<p>The <code>calibrated</code> column contains a <code><a href="../reference/cal.html">cal()</a></code>
+vector – a class provided by this package that represents a calibrated
+radiocarbon date by its parameters. This means that we can proceed to
+summarising, aggregating, or plotting the calibrated dates
+<em>alongside</em> their associated measurement and contextual data.</p>
 </div>
 <div class="section level2">
 <h2 id="summarising-calibrated-dates">Summarising calibrated dates<a class="anchor" aria-label="anchor" href="#summarising-calibrated-dates"></a>
@@ -157,7 +239,7 @@ full probability distribution. <a class="footnote-ref" tabindex="0" data-bs-togg
 at all, only generates it when needed.&lt;/p&gt;"><sup>1</sup></a> We can calculate this explicitly with
 <code><a href="../reference/cal_hdr.html">cal_hdi()</a></code>, which also allows us to choose another
 probability value:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_c14</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    cal <span class="op">=</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">c14_age</span>, <span class="va">c14_error</span><span class="op">)</span>,</span>
@@ -184,7 +266,7 @@ specified probability mass. Calibrated radiocarbon dates are often
 multimodal, so it can be more accurate to consider one or more highest
 density <em>regions</em>, which we can calculate with
 <code><a href="../reference/cal_hdr.html">cal_hdr()</a></code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="fl">8800</span>, <span class="fl">30</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/cal_hdr.html">cal_hdr</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [[1]]</span></span>
@@ -210,7 +292,7 @@ density <em>regions</em>, which we can calculate with
 <p>The inverse of these two functions is <code><a href="../reference/cal_probability.html">cal_probability()</a></code>,
 which calculates the probability that a calibrated date falls within a
 specified time interval:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="fl">1116</span>, <span class="fl">30</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/cal_probability.html">cal_probability</a></span><span class="op">(</span><span class="va">x</span>, <span class="fl">970</span>, <span class="fl">1060</span><span class="op">)</span> <span class="co"># cal BP</span></span>
 <span><span class="co">#&gt; [1] 0.8086552</span></span></code></pre></div>
@@ -220,7 +302,7 @@ various methods for calculating a point estimate (see
 estimate of a calibrated radiocarbon distribution <span class="citation">(Michczyński 2007)</span>, but these can nevertheless
 be useful when working with a range or the full probability distribution
 is not an option. In this case, the mode is a reasonable choice:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_c14</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    cal <span class="op">=</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">c14_age</span>, <span class="va">c14_error</span><span class="op">)</span>,</span>
@@ -264,13 +346,13 @@ dates</a>.</p>
 <p>The package provides a default <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method for
 calibrated dates which shows their probability distributions and the
 calibration curve.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">shub1_c14</span><span class="op">$</span><span class="va">c14_age</span>, <span class="va">shub1_c14</span><span class="op">$</span><span class="va">c14_error</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">shub1_cal</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <p><img src="c14_files/figure-html/plot-1.png" class="r-plt" alt="" width="700"></p>
 <p>This method plots all the calibrated dates passed to it: <a class="footnote-ref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;By default &lt;code&gt;plot(cal)&lt;/code&gt; only draws up to 20
 plots at a time; this can be controlled with &lt;code&gt;max.plot&lt;/code&gt;.&lt;/p&gt;"><sup>2</sup></a></p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">shub1_cal</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <p><img src="c14_files/figure-html/plot-multi-1.png" class="r-plt" alt="" width="700"><img src="c14_files/figure-html/plot-multi-2.png" class="r-plt" alt="" width="700"></p>
 </div>
@@ -285,7 +367,7 @@ straightforward to build custom ggplots with ggplot2. The key is to use
 <code>age</code> and <code>pdens</code> columns. When stored in a tibble
 as a list-column, <code><a href="https://tidyr.tidyverse.org/reference/unnest.html" class="external-link">unnest()</a></code> expands each element into its
 own rows:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_c14</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>cal <span class="op">=</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">c14_age</span>, <span class="va">c14_error</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -298,7 +380,7 @@ own rows:</p>
 <p><img src="c14_files/figure-html/ggplot-single-1.png" class="r-plt" alt="" width="700"></p>
 <p>You can plot multiple dates by faceting. The original data columns
 (like <code>lab_id</code>) are preserved and can be used directly:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_c14</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>cal <span class="op">=</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">c14_age</span>, <span class="va">c14_error</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -324,11 +406,11 @@ a single summary distribution.</p>
 </h3>
 <p><code><a href="../reference/cal_sum.html">cal_sum()</a></code> adds up the probability distributions of all
 dates in a vector. This is the simplest aggregation method.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shub1_cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/c14_calibrate.html">c14_calibrate</a></span><span class="op">(</span><span class="va">shub1_c14</span><span class="op">$</span><span class="va">c14_age</span>, <span class="va">shub1_c14</span><span class="op">$</span><span class="va">c14_error</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">summed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cal_sum.html">cal_sum</a></span><span class="op">(</span><span class="va">shub1_cal</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sum_df</span> <span class="op">&lt;-</span> <span class="fu">vctrs</span><span class="fu">::</span><span class="fu"><a href="https://vctrs.r-lib.org/reference/vec_data.html" class="external-link">vec_data</a></span><span class="op">(</span><span class="va">summed</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">sum_df</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">age</span>, y <span class="op">=</span> <span class="va">pdens</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
@@ -339,7 +421,7 @@ dates in a vector. This is the simplest aggregation method.</p>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><img src="c14_files/figure-html/cal-sum-plot-1.png" class="r-plt" alt="" width="672"></p>
 <p>You can also use the <code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code> method:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">shub1_cal</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;c14_cal_dist[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] c. 14250 cal BP</span></span></code></pre></div>
@@ -351,7 +433,7 @@ dates in a vector. This is the simplest aggregation method.</p>
 (cKDE) to produce a smoother summary distribution. It resamples from
 each date’s probability distribution and fits a kernel density estimate,
 with optional bootstrapping to estimate uncertainty.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">density_est</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cal_density.html">cal_density</a></span><span class="op">(</span><span class="va">shub1_cal</span>, bw <span class="op">=</span> <span class="fl">30</span>, times <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">density_est</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 14,792 × 3</span></span></span>
@@ -368,7 +450,7 @@ with optional bootstrapping to estimate uncertainty.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> 797 <span style="color: #949494;">cal BP</span>  8.75<span style="color: #949494;">e</span><span style="color: #BB0000;">-21</span> 1.74<span style="color: #949494;">e</span><span style="color: #BB0000;">-20</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> 798 <span style="color: #949494;">cal BP</span>  8.68<span style="color: #949494;">e</span><span style="color: #BB0000;">-21</span> 1.70<span style="color: #949494;">e</span><span style="color: #BB0000;">-20</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 14,782 more rows</span></span></span></code></pre></div>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">density_est</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">age</span>, y <span class="op">=</span> <span class="va">.estimate</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_ribbon.html" class="external-link">geom_ribbon</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>ymin <span class="op">=</span> <span class="va">.estimate</span> <span class="op">-</span> <span class="va">.error</span>, ymax <span class="op">=</span> <span class="va">.estimate</span> <span class="op">+</span> <span class="va">.error</span><span class="op">)</span>,</span>
 <span>              fill <span class="op">=</span> <span class="st">"darkred"</span>, alpha <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span> <span class="op">+</span></span>
@@ -387,7 +469,7 @@ of uncertainty in the density estimate.</p>
 for comparing periods or phases.</p>
 <p>To compare groups, run the aggregation separately for each
 stratum:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">phases</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">shub1_c14</span><span class="op">$</span><span class="va">phase</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">phase_densities</span> <span class="op">&lt;-</span> <span class="fu">purrr</span><span class="fu">::</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map</a></span><span class="op">(</span><span class="va">phases</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
@@ -416,11 +498,26 @@ Michczyński, Adam. 2007. <span>“Is It Possible to Find a Good Point
 Estimate of a Calibrated Radiocarbon Date?”</span> <em>Radiocarbon</em>
 49 (2): 393–401. <a href="https://doi.org/10.1017/S0033822200042326" class="external-link">https://doi.org/10.1017/S0033822200042326</a>.
 </div>
+<div id="ref-Millard2014" class="csl-entry">
+Millard, Andrew R. 2014. <span>“Conventions for Reporting Radiocarbon
+Determinations.”</span> <em>Radiocarbon</em> 56 (2): 555–59. <a href="https://doi.org/10.2458/56.17455" class="external-link">https://doi.org/10.2458/56.17455</a>.
+</div>
 <div id="ref-Reimer2020" class="csl-entry">
 Reimer, Paula J, William E N Austin, Edouard Bard, et al. 2020.
 <span>“The <span>IntCal20</span> Northern Hemisphere Radiocarbon Age
 Calibration Curve (0–55 Cal <span class="nocase">kBP</span>).”</span>
 <em>Radiocarbon</em> 62 (4): 725–57. <a href="https://doi.org/10.1017/RDC.2020.41" class="external-link">https://doi.org/10.1017/RDC.2020.41</a>.
+</div>
+<div id="ref-Richter2017" class="csl-entry">
+Richter, Tobias, Amaia Arranz-Otaegui, Lisa Yeomans, and Elisabetta
+Boaretto. 2017. <span>“High Resolution <span>AMS</span> Dates from
+Shubayqa 1, Northeast Jordan Reveal Complex Origins of Late
+Epipalaeolithic Natufian in the Levant.”</span> <em>Scientific
+Reports</em> 7 (1): 17025. <a href="https://doi.org/10.1038/s41598-017-17096-5" class="external-link">https://doi.org/10.1038/s41598-017-17096-5</a>.
+</div>
+<div id="ref-Wickham2014" class="csl-entry">
+Wickham, Hadley. 2014. <span>“Tidy Data.”</span> <em>Journal of
+Statistical Software</em> 59 (10): 1–23. <a href="https://doi.org/10.18637/jss.v059.i10" class="external-link">https://doi.org/10.18637/jss.v059.i10</a>.
 </div>
 </div>
 </div>
