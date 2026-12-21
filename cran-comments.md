@@ -1,13 +1,16 @@
-This is a re-re-resubmission. 
-
-> Please make sure that you do not change the user's options, par or working 
-> directory.
-
-I have also removed the remaining use of `par()<-` in plot.R and grepped the
-whole package to ensure that it is not used elsewhere.
+This is a patch release addressing a check error. It removes the dependency of 
+several tests on an external connection.
 
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
 
-* This is a new release.
+  Found the following (possibly) invalid URLs:
+    URL: https://intcal.org/curves.html
+      From: man/c14_curves.Rd
+      Status: Error
+      Message: libcurl error code 28:
+        	Connection timed out after 60001 milliseconds
+
+The website is temporarily unavailable (it is hosted on the same server whose
+downtime caused the check error mentioned above.)
