@@ -1,5 +1,8 @@
 # c14 (development version)
 
+* Tests of `as_cal_dist()` methods for oxcAAR objects now use mocked oxcAAR
+  objects, so they no longer require downloading and installing OxCal
+
 # c14 0.2.0
 
 * `as_cal()` renamed to `as_cal_dist()` (#56)
