@@ -21,10 +21,10 @@ It provides classes and functions for radiocarbon data that fit nicely in tables
 There are many existing packages that deal with radiocarbon data in R:
 
 * **Data retrieval and cleaning**: [c14bazAAR](https://docs.ropensci.org/c14bazAAR/)
-* **Calibration and modelling**: [rcarbon](https://github.com/ahb108/rcarbon), [oxcAAR](https://github.com/ISAAKiel/oxcAAR), [RChronoModel](https://cran.r-project.org/web/packages/RChronoModel/index.html), [BChron](https://andrewcparnell.github.io/Bchron/), [bacon](http://chrono.qub.ac.uk/blaauw/bacon.html)
+* **Calibration and modelling**: [rcarbon](https://github.com/ahb108/rcarbon), [oxcAAR](https://github.com/ISAAKiel/oxcAAR), [RChronoModel](https://cran.r-project.org/package=RChronoModel), [BChron](https://andrewcparnell.github.io/Bchron/), [rbacon](https://cran.r-project.org/package=rbacon)
 * **Analysis:** rcarbon (summed probability distributions, spatial analysis), [ArchaeoPhases](https://www.math.sciences.univ-nantes.fr/~philippe/ArchaeoPhases.html) (post-processing of Bayesian models)
 
-The idea is not to duplicate these packages, but to provide tools that make it easier to use them together and with other packages in the extended [tidyverse](https://www.tidyverse.org/).
+The idea is not to duplicate these packages, but to provide tools that make it easier to use them together and with other packages in the extended [tidyverse](https://tidyverse.org/).
 
 This vignette introduces functions for the most common tasks when working with radiocarbon data, including those for calibrating, summarising, aggregating and plotting radiocarbon dates.
 
