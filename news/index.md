@@ -6,6 +6,7 @@
   [`as_cal_dist()`](https://c14.joeroe.io/reference/as_cal_dist.md)
   methods for oxcAAR objects now use mocked oxcAAR objects, so they no
   longer require downloading and installing OxCal
+- Expanded introductory vignette
 
 ## c14 0.2.0
 
