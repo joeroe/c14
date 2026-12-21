@@ -1,6 +1,6 @@
 # Changelog
 
-## c14 (development version)
+## c14 0.2.1
 
 - Tests of
   [`as_cal_dist()`](https://c14.joeroe.io/reference/as_cal_dist.md)
