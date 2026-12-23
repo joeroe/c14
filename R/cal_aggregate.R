@@ -107,6 +107,18 @@ sum.c14_cal <- function(x, ..., normalise = FALSE) {
 cal_density <- function(x, bw = 30, ..., times = 25, bootstrap = TRUE, strata = NULL) {
   # TODO: guard against character argument to bw?
 
+  valid <- !is.na(x)
+  x <- x[valid]
+  if (!is.null(strata)) strata <- strata[valid]
+
+  if (length(x) == 0) {
+    return(tibble::tibble(
+      age = era::yr(numeric(), era::yr_era(cal_c14_curve(x)$cal_age)),
+      .estimate = numeric(),
+      .error = numeric()
+    ))
+  }
+
   # Sampling
   samplers <- purrr::map(x, cal_sample)
   if (isTRUE(bootstrap)) {

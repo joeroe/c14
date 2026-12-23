@@ -53,9 +53,15 @@
 #' cal_mean(x)
 cal_mode <- function(x, quiet = FALSE) {
   cal_mode_single <- function(x, quiet) {
+    if (is.na(x)) {
+      return(era::yr(NA_real_, era::yr_era(cal_c14_curve(x)$cal_age)))
+    }
     dist <- cal_dist(x)
     ages <- dist[[1]]$age
     pdens <- dist[[1]]$pdens
+    if (length(ages) == 0 || all(is.na(pdens))) {
+      return(era::yr(NA_real_, era::yr_era(ages)))
+    }
 
     y <- ages[pdens == max(pdens, na.rm = TRUE) & !is.na(pdens)]
     if (length(y) > 1) {
@@ -74,9 +80,15 @@ cal_mode <- function(x, quiet = FALSE) {
 #' @export
 cal_median <- function(x) {
   cal_median_single <- function(x) {
+    if (is.na(x)) {
+      return(era::yr(NA_real_, era::yr_era(cal_c14_curve(x)$cal_age)))
+    }
     dist <- cal_dist_normalise(cal_dist(x))
     ages <- dist[[1]]$age
     pdens <- dist[[1]]$pdens
+    if (length(ages) == 0 || all(is.na(pdens))) {
+      return(era::yr(NA_real_, era::yr_era(ages)))
+    }
 
     cum_pdens <- cumsum(pdens)
     ages[which(cum_pdens >= 0.5)[1]]
@@ -88,9 +100,15 @@ cal_median <- function(x) {
 #' @export
 cal_mean <- function(x) {
   cal_mean_single <- function(x) {
+    if (is.na(x)) {
+      return(era::yr(NA_real_, era::yr_era(cal_c14_curve(x)$cal_age)))
+    }
     dist <- cal_dist(x)
     ages <- dist[[1]]$age
     pdens <- dist[[1]]$pdens
+    if (length(ages) == 0 || all(is.na(pdens)) || sum(pdens, na.rm = TRUE) == 0) {
+      return(era::yr(NA_real_, era::yr_era(ages)))
+    }
 
     result <- stats::weighted.mean(as.numeric(ages), pdens)
     era::yr(result, era::yr_era(ages))
@@ -189,6 +207,9 @@ cal_threshold_ages <- function(ages, pdens_norm, threshold) {
 #' @noRd
 #' @keywords internal
 cal_hdr_single <- function(dist, interval = 0.954) {
+  if (nrow(dist) == 0 || all(is.na(dist$pdens))) {
+    return(list(rep(dist$age[NA_integer_], 2)))
+  }
   dist <- cal_dist_normalise(list(dist))
   ages <- dist[[1]]$age
   pdens_norm <- dist[[1]]$pdens
@@ -219,6 +240,9 @@ cal_hdr_single <- function(dist, interval = 0.954) {
 #' @noRd
 #' @keywords internal
 cal_hdi_single <- function(dist, interval = 0.954) {
+  if (nrow(dist) == 0 || all(is.na(dist$pdens))) {
+    return(rep(dist$age[NA_integer_], 2))
+  }
   dist <- cal_dist_normalise(list(dist))
   ages <- dist[[1]]$age
   pdens_norm <- dist[[1]]$pdens
@@ -268,10 +292,16 @@ cal_hdi_single <- function(dist, interval = 0.954) {
 cal_probability <- function(x, from, to = NULL) {
   if (is.null(to)) to <- from
   ages_list <- purrr::map(cal_dist(x), function(d) {
+    if (nrow(d) == 0 || all(is.na(d$age))) {
+      return(d$age[0])
+    }
     seq(min(d$age), max(d$age), by = 1)
   })
   dists <- cal_dist_normalise(cal_dist(x, at = ages_list))
   purrr::map_dbl(dists, function(d) {
+    if (nrow(d) == 0 || all(is.na(d$pdens))) {
+      return(NA_real_)
+    }
     sum(d$pdens[d$age >= from & d$age <= to], na.rm = TRUE)
   })
 }

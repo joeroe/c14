@@ -183,21 +183,35 @@ pillar_shaft.c14_cal_dist <- function(x, ...) {
 #' @keywords internal
 cal_dist_format_point <- function(x) {
   y <- cal_dist_point(x)
-  ret <- sprintf("c. %s", y)
-  format(ret, justify = "right")
+  ret <- purrr::map_chr(y, function(val) {
+    if (is.na(val)) {
+      return(NA_character_)
+    }
+    sprintf("c. %s", val)
+  })
+  format(ret, justify = "right", na.encode = FALSE)
 }
 
 #' @noRd
 #' @keywords internal
 cal_dist_format_point_colour <- function(x) {
   y <- cal_dist_point(x)
-  ret <- sprintf(
-    "%s %d %s",
-    pillar::style_subtle("c."),
-    as.numeric(y),
-    pillar::style_subtle(era::era_label(era::yr_era(y)))
-  )
-  format(ret, justify = "right")
+  era_lbl <- if (era::is_yr(y)) era::era_label(era::yr_era(y)) else NULL
+  ret <- purrr::map_chr(as.numeric(y), function(val) {
+    if (is.na(val)) {
+      return(NA_character_)
+    }
+    if (is.null(era_lbl)) {
+      return(sprintf("%s %d", pillar::style_subtle("c."), as.integer(val)))
+    }
+    sprintf(
+      "%s %d %s",
+      pillar::style_subtle("c."),
+      as.integer(val),
+      pillar::style_subtle(era_lbl)
+    )
+  })
+  format(ret, justify = "right", na.encode = FALSE)
 }
 
 #' @noRd
@@ -205,8 +219,11 @@ cal_dist_format_point_colour <- function(x) {
 cal_dist_point <- function(x) {
   ages <- cal_dist_age(x)
   pdens <- cal_dist_pdens(x)
-  
+
   purrr::map2_vec(ages, pdens, function(age, pdens) {
+    if (length(age) == 0 || all(is.na(pdens))) {
+      return(age[NA_integer_])
+    }
     age[pdens == max(pdens, na.rm = TRUE) & !is.na(pdens)][1]
   })
 }
@@ -232,13 +249,29 @@ cal_dist_pdens <- function(x) {
 #' @noRd
 #' @keywords internal
 cal_dist_age_min <- function(x) {
-  purrr::map_vec(cal_dist_age(x), min, na.rm = TRUE)
+  if (length(x) == 0) {
+    return(era::yr(numeric(), "cal BP"))
+  }
+  purrr::map_vec(cal_dist_age(x), function(age) {
+    if (length(age) == 0 || all(is.na(age))) {
+      return(age[NA_integer_])
+    }
+    min(age, na.rm = TRUE)
+  })
 }
 
 #' @noRd
 #' @keywords internal
 cal_dist_age_max <- function(x) {
-  purrr::map_vec(cal_dist_age(x), max, na.rm = TRUE)
+  if (length(x) == 0) {
+    return(era::yr(numeric(), "cal BP"))
+  }
+  purrr::map_vec(cal_dist_age(x), function(age) {
+    if (length(age) == 0 || all(is.na(age))) {
+      return(age[NA_integer_])
+    }
+    max(age, na.rm = TRUE)
+  })
 }
 
 # Misc --------------------------------------------------------------------
@@ -253,7 +286,10 @@ cal_dist_age_max <- function(x) {
 #' @keywords internal
 cal_dist_normalise <- function(x) {
   new_cal_dist(purrr::map(vec_data(x), function(df) {
-    df$pdens <- df$pdens / sum(df$pdens, na.rm = TRUE)
+    total <- sum(df$pdens, na.rm = TRUE)
+    if (total > 0) {
+      df$pdens <- df$pdens / total
+    }
     df
   }))
 }
@@ -273,8 +309,13 @@ cal_dist_crop <- function(x, min_pdens = 0) {
 #' @noRd
 #' @keywords internal
 cal_dist_age_common <- function(x, resolution = 1) {
-  min_age <- min(cal_dist_age_min(x))
-  max_age <- max(cal_dist_age_max(x))
+  mins <- cal_dist_age_min(x)
+  maxs <- cal_dist_age_max(x)
+  if (length(mins) == 0 || all(is.na(mins)) || all(is.na(maxs))) {
+    return(mins[0])
+  }
+  min_age <- min(mins, na.rm = TRUE)
+  max_age <- max(maxs, na.rm = TRUE)
   seq(from = min_age, to = max_age, by = resolution)
 }
 
@@ -286,8 +327,14 @@ cal_dist_age_common <- function(x, resolution = 1) {
 #' @keywords internal
 cal_dist_interpolate <- function(x, range = cal_dist_age_common(x)) {
   new_cal_dist(purrr::map(vec_data(x), function(d) {
+    if (length(range) == 0 || sum(!is.na(d$age) & !is.na(d$pdens)) < 2) {
+      return(data.frame(age = range, pdens = rep(NA_real_, length(range))))
+    }
     d <- approx_df(d, range)
-    d$pdens <- d$pdens / sum(d$pdens, na.rm = TRUE)
+    total <- sum(d$pdens, na.rm = TRUE)
+    if (total > 0) {
+      d$pdens <- d$pdens / total
+    }
     d
   }))
 }

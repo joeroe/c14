@@ -37,6 +37,7 @@
 #' # Hide calibration curve
 #' plot(x[1], show_curve = FALSE)
 plot.c14_cal <- function(x, ..., max.plot = 20, resolution = NULL, fixed_xlim = FALSE, show_curve = TRUE) {
+  x <- x[!is.na(x)]
   n <- length(x)
   if (n == 0) {
     return(invisible(NULL))
