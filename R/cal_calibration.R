@@ -104,8 +104,17 @@ cal_sample <- function(cal) {
                  class = "c14_invalid_argument")
   }
 
-  indices <- cal_relevant_indices(cal)[[1]]
   curve <- cal_c14_curve(cal)
+  empty_sampler <- function(n) era::yr(rep(NA_real_, n), era::yr_era(curve$cal_age))
+  if (is.na(cal)) {
+    return(empty_sampler)
+  }
+
+  indices <- cal_relevant_indices(cal)[[1]]
+  if (length(indices) == 0) {
+    return(empty_sampler)
+  }
+
   ages_range <- range(curve$cal_age[indices])
   ages <- seq(from = ages_range[1], to = ages_range[2], by = 1)
   

@@ -41,7 +41,31 @@ cal <- function(c14_age = double(), c14_error = double(),
 
   c(c14_age, c14_error) %<-% vec_recycle_common(c14_age, c14_error)
 
-  new_cal(c14_age, c14_error, curve)
+  missing_input <- is.na(c14_age) | is.na(c14_error)
+  c14_age[missing_input] <- NA_real_
+  c14_error[missing_input] <- NA_real_
+
+  x <- new_cal(c14_age, c14_error, curve)
+
+  if (any(!missing_input) && inherits(curve, "c14_curve_14c")) {
+    out_of_range <- rep(FALSE, length(x))
+    out_of_range[!missing_input] <- lengths(cal_relevant_indices(x[!missing_input])) < 2
+    if (any(out_of_range)) {
+      rlang::warn(
+        sprintf(
+          "%d date(s) cannot be calibrated because they lie outside the range of %s; returning `NA`.",
+          sum(out_of_range),
+          c14_curve_name(curve)
+        ),
+        class = "c14_age_out_of_range"
+      )
+      c14_age[out_of_range] <- NA_real_
+      c14_error[out_of_range] <- NA_real_
+      x <- new_cal(c14_age, c14_error, curve)
+    }
+  }
+
+  x
 }
 
 #' Construct a `c14_cal` object
@@ -96,17 +120,28 @@ vec_ptype_abbr.c14_cal <- function(x, ...) "cal"
 
 #' @export
 format.c14_cal <- function(x, ...) {
-  hdi <- cal_hdi(x)
-  
-  out <- purrr::map_chr(hdi, function(interval) {
-    era_label <- era::era_label(era::yr_era(interval[1]))
-    sprintf("%d\u2013%d %s", 
-            as.integer(interval[1]), 
-            as.integer(interval[2]), 
-            era_label)
-  })
-  
-  format(out, justify = "right")
+  if (length(x) == 0) {
+    return(character(0))
+  }
+
+  out <- rep(NA_character_, length(x))
+  valid <- !is.na(x)
+
+  if (any(valid)) {
+    hdi <- cal_hdi(x[valid])
+    out[valid] <- purrr::map_chr(hdi, function(interval) {
+      if (anyNA(interval)) {
+        return(NA_character_)
+      }
+      era_label <- era::era_label(era::yr_era(interval[1]))
+      sprintf("%d\u2013%d %s",
+              as.integer(interval[1]),
+              as.integer(interval[2]),
+              era_label)
+    })
+  }
+
+  format(out, justify = "right", na.encode = FALSE)
 }
 
 # Casting/coerce ----------------------------------------------------------
